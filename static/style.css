@@ -1,0 +1,30 @@
+body{
+    background: linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+    color: #f0f5fa;
+}
+
+.hero{
+    margin-top:100px;
+}
+
+table{
+    background:white;
+    color:black;
+}
+
+.card,
+.alert,
+.form-control,
+.form-select,
+.navbar{
+    box-shadow: 0 0 16px rgba(0,0,0,0.45);
+}
+
+.btn {
+    transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(255,255,255,0.2);
+}

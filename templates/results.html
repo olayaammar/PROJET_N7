@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="container">
+
+<!-- HEADER -->
+
+<div class="row mb-4">
+
+<div class="col-md-8">
+<h2>Absorption Calculation Results</h2>
+</div>
+
+<div class="col-md-4 text-end">
+
+<a href="{{ url_for('download_report', y0=y0, ytarget=ytarget, G=G, L=L, m=m, mode=mode, stages=stages, ratio=ratio) }}"
+class="btn btn-primary me-2">
+Download PDF
+</a>
+
+<button class="btn btn-success me-2" onclick="downloadCSV()">
+Download CSV
+</button>
+
+<button class="btn btn-info" onclick="downloadPNG()">
+Export Graph
+</button>
+
+</div>
+
+</div>
+
+
+<!-- METRICS -->
+
+<div class="card bg-dark text-white mb-4">
+
+<div class="card-body">
+
+<h5 class="card-title">Key Metrics</h5>
+
+<p><strong>Stages :</strong> {{ stages }}</p>
+<p><strong>y₀ :</strong> {{ y0 }}</p>
+<p><strong>y_target :</strong> {{ ytarget }}</p>
+<p><strong>L/G :</strong> {{ ratio|round(3) }}</p>
+<p><strong>Mode :</strong> {{ mode }}</p>
+
+</div>
+
+</div>
+
+
+<!-- MCCABE THIELE GRAPH -->
+
+<div class="card mb-4">
+
+<div class="card-body">
+
+<h4>McCabe-Thiele Diagram</h4>
+
+<div id="graph" style="height:550px;"></div>
+
+</div>
+
+</div>
+
+
+<!-- SENSITIVITY GRAPH -->
+
+<div class="card mb-4">
+
+<div class="card-body">
+
+<h4>Sensitivity Analysis</h4>
+
+<div class="d-flex align-items-center mb-3">
+
+<label class="me-2">L/G slider :</label>
+
+<input id="lgRatio"
+type="range"
+min="0.1"
+max="5"
+step="0.01"
+value="{{ ratio }}"
+oninput="onRatioChange(this.value)">
+
+<span id="currentRatio" class="ms-2">
+{{ ratio|round(3) }}
+</span>
+
+</div>
+
+<div id="sensitivityGraph" style="height:420px;"></div>
+
+<p>
+Estimated stages :
+<strong id="dynamicStageCount">{{ stages }}</strong>
+</p>
+
+</div>
+
+</div>
+
+
+<!-- STEP BY STEP -->
+
+{% if show_steps and stage_details %}
+
+<div class="card mb-4">
+
+<div class="card-body">
+
+<h4>Step-by-step calculation</h4>
+
+<ul class="list-group">
+
+{% for step in stage_details %}
+
+<li class="list-group-item bg-dark text-white">
+
+<strong>Stage {{ step.stage }}</strong>
+
+{% if step.comment %}
+: {{ step.comment }}
+{% endif %}
+
+</li>
+
+{% endfor %}
+
+</ul>
+
+</div>
+
+</div>
+
+{% endif %}
+
+
+<!-- TABLE -->
+
+<div class="card">
+
+<div class="card-body">
+
+<h4>Stage Table</h4>
+
+<table class="table table-striped table-hover">
+
+<thead>
+<tr>
+<th>Point</th>
+<th>X</th>
+<th>Y</th>
+</tr>
+</thead>
+
+<tbody>
+
+{% for row in table %}
+
+<tr>
+<td>{{ row[0] }}</td>
+<td>{{ "%.5f"|format(row[1]) }}</td>
+<td>{{ "%.5f"|format(row[2]) }}</td>
+</tr>
+
+{% endfor %}
+
+</tbody>
+
+</table>
+
+</div>
+
+</div>
+
+</div>
+
+
+<script>
+
+// Parse Plotly data safely
+
+var graphs = JSON.parse('{{ graphJSON | safe }}');
+var sensitivity = JSON.parse('{{ stage_sens_JSON | safe }}');
+
+
+// MAIN GRAPH
+
+Plotly.newPlot(
+"graph",
+graphs.data,
+graphs.layout,
+{responsive:true}
+);
+
+
+// SENSITIVITY GRAPH
+
+Plotly.newPlot(
+"sensitivityGraph",
+sensitivity.data,
+sensitivity.layout,
+{responsive:true}
+);
+
+
+// L/G SLIDER
+
+function onRatioChange(newR){
+
+document.getElementById("currentRatio").textContent =
+parseFloat(newR).toFixed(3);
+
+let y0val = {{ y0 | tojson }};
+let ytargetval = {{ ytarget | tojson }};
+let mval = {{ m | tojson }};
+
+let stages = 0;
+let y = ytargetval;
+
+while(y < y0val && stages < 500){
+
+let x_op = (y - y0val)/newR;
+
+x_op = Math.max(0,x_op);
+
+let y_next = mval * x_op;
+
+if(y_next <= y) break;
+
+y = y_next;
+
+stages++;
+
+}
+
+document.getElementById("dynamicStageCount").textContent = stages;
+
+}
+
+
+// CSV EXPORT
+
+function downloadCSV(){
+
+let csv = "point,x,y\n";
+
+{% for row in table %}
+csv += "{{ row[0] }},{{ '%.5f'|format(row[1]) }},{{ '%.5f'|format(row[2]) }}\n";
+{% endfor %}
+
+const blob = new Blob([csv],{type:"text/csv"});
+
+const url = window.URL.createObjectURL(blob);
+
+const a = document.createElement("a");
+
+a.href = url;
+a.download = "stage_table.csv";
+a.click();
+
+window.URL.revokeObjectURL(url);
+
+}
+
+
+// PNG EXPORT
+
+function downloadPNG(){
+
+Plotly.toImage(
+document.getElementById("graph"),
+{format:"png",width:1200,height:700}
+
+).then(function(dataUrl){
+
+const a = document.createElement("a");
+
+a.href = dataUrl;
+a.download = "mccabe_thiele.png";
+a.click();
+
+});
+
+}
+
+</script>
+
+{% endblock %}
